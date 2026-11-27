@@ -24,6 +24,15 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Signing key (made once, then reused so updates install over the old app)
+        run: |
+          if [ ! -f signing/app.keystore ]; then
+            mkdir -p signing
+            keytool -genkeypair -keystore signing/app.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Fajr Alarm,O=Alfajr Man,C=QA"
+          fi
+          mkdir -p ~/.android
+          cp signing/app.keystore ~/.android/debug.keystore
+
       - name: Create the Android project
         run: |
           mkdir -p app/www
@@ -72,6 +81,8 @@ jobs:
 
       - name: Build the app
         run: |
+          sed -i "s/versionCode 1\b/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" app/android/app/build.gradle
+          grep -E "versionCode|versionName" app/android/app/build.gradle
           cd app/android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
@@ -81,7 +92,7 @@ jobs:
           cp app/android/app/build/outputs/apk/debug/app-debug.apk fajr-alarm.apk
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add fajr-alarm.apk
+          git add fajr-alarm.apk signing/app.keystore
           git commit -m "Android app" || echo "no changes"
           git push
 
